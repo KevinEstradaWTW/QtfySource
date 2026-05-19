@@ -1,0 +1,118 @@
+name: Sync WebUIV4 to Quantify staging
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'WebUIV4/**'
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Branch, tag, or commit SHA to sync from the source repository
+        required: false
+        default: ''
+      destination_base_branch:
+        description: Staging branch in WTW-HWT/Quantify used for sync review and cleanup
+        required: false
+        default: 'sync-webui-staging-pipeline'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webui-sync
+  cancel-in-progress: true
+
+jobs:
+  sync-webui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DESTINATION_REPOSITORY: KevinEstradaWTW/QtfyDest
+      DESTINATION_PATH: Retirement/GbsApps/WebUIV4
+      SOURCE_PATH: WebUIV4
+      TEAM_PREFIX: falcons
+      ROLLING_SYNC_BRANCH: falcons/sync/webui-current
+      DESTINATION_BASE_BRANCH: ${{ github.event.inputs.destination_base_branch || 'sync-webui-staging-pipeline' }}
+
+    steps:
+      - name: Checkout source repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.source_ref || github.sha }}
+          fetch-depth: 2
+          fetch-tags: false
+
+      - name: Checkout destination repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.DESTINATION_REPOSITORY }}
+          ref: ${{ env.DESTINATION_BASE_BRANCH }}
+          token: ${{ secrets.QUANTIFY_SYNC_TOKEN }}
+          path: quantify
+          fetch-depth: 1
+          fetch-tags: false
+
+      - name: Build sync metadata
+        id: metadata
+        shell: bash
+        run: |
+          source_sha="$(git rev-parse HEAD)"
+          sync_branch="${ROLLING_SYNC_BRANCH}"
+
+          echo "source_sha=${source_sha}" >> "$GITHUB_OUTPUT"
+          echo "sync_branch=${sync_branch}" >> "$GITHUB_OUTPUT"
+
+      - name: Sync WebUIV4 into destination path
+        shell: bash
+        run: |
+          SOURCE_SHA="${{ steps.metadata.outputs.source_sha }}"
+
+          git diff ${SOURCE_SHA}^1 ${SOURCE_SHA} --name-status -- "${SOURCE_PATH}/" | \
+          while IFS=$'\t' read -r status filepath; do
+            relative_path="${filepath#${SOURCE_PATH}/}"
+            dest_file="${GITHUB_WORKSPACE}/quantify/${DESTINATION_PATH}/${relative_path}"
+
+            if [ "$status" = "D" ]; then
+              echo "Delete: $dest_file"
+              rm -f "$dest_file"
+            else
+              echo "Copy: $filepath -> $dest_file"
+              mkdir -p "$(dirname "$dest_file")"
+              cp "${GITHUB_WORKSPACE}/${filepath}" "$dest_file"
+            fi
+          done
+
+      - name: Create sync pull request
+        id: create_pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          path: quantify
+          token: ${{ secrets.QUANTIFY_SYNC_TOKEN }}
+          branch: ${{ steps.metadata.outputs.sync_branch }}
+          base: ${{ env.DESTINATION_BASE_BRANCH }}
+          delete-branch: true
+          commit-message: |
+            sync: WebUIV4 from source
+
+            Source SHA: ${{ steps.metadata.outputs.source_sha }}
+          title: 'Sync: WebUIV4 from source to staging'
+          body: |
+            This PR syncs `WebUIV4/` from `${{ github.repository }}` into `${{ env.DESTINATION_PATH }}` in `${{ env.DESTINATION_REPOSITORY }}`.
+
+            Sync branch: `${{ steps.metadata.outputs.sync_branch }}`
+            Source SHA: `${{ steps.metadata.outputs.source_sha }}`
+            Source run: `${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}`
+            Destination base branch: `${{ env.DESTINATION_BASE_BRANCH }}`
+
+            Use this PR to review the sync, resolve conflicts and remove files that should not move forward from the sync.
+
+      - name: Report workflow result
+        shell: bash
+        run: |
+          if [ -n "${{ steps.create_pr.outputs.pull-request-url }}" ]; then
+            echo "Pull request created or updated: ${{ steps.create_pr.outputs.pull-request-url }}"
+          else
+            echo "No destination changes were detected. No pull request was created."
+          fi
