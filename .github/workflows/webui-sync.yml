@@ -100,35 +100,65 @@ jobs:
             fi
           done
 
-      - name: Create sync pull request
-        id: create_pr
-        uses: peter-evans/create-pull-request@v7
-        with:
-          path: quantify
-          token: ${{ secrets.QUANTIFY_SYNC_TOKEN }}
-          branch: ${{ steps.metadata.outputs.sync_branch }}
-          base: ${{ env.DESTINATION_BASE_BRANCH }}
-          delete-branch: true
-          commit-message: |
-            sync: WebUIV4 from source
+      - name: Commit and push to rolling branch
+        id: commit
+        shell: bash
+        run: |
+          cd quantify
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
 
-            Source SHA: ${{ steps.metadata.outputs.source_sha }}
-          title: 'Sync: WebUIV4 from source to staging'
-          body: |
-            This PR syncs `WebUIV4/` from `${{ github.repository }}` into `${{ env.DESTINATION_PATH }}` in `${{ env.DESTINATION_REPOSITORY }}`.
+          git add -A
 
-            Sync branch: `${{ steps.metadata.outputs.sync_branch }}`
-            Source SHA: `${{ steps.metadata.outputs.source_sha }}`
-            Source run: `${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}`
-            Destination base branch: `${{ env.DESTINATION_BASE_BRANCH }}`
+          if git diff --staged --quiet; then
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            echo "No changes to commit"
+            exit 0
+          fi
 
-            Use this PR to review the sync, resolve conflicts and remove files that should not move forward from the sync.
+          git commit -m "sync: WebUIV4 from source
+
+          Source SHA: ${{ steps.metadata.outputs.source_sha }}"
+
+          git push origin "HEAD:refs/heads/${{ steps.metadata.outputs.sync_branch }}"
+          echo "has_changes=true" >> "$GITHUB_OUTPUT"
+
+      - name: Create PR if not exists
+        if: steps.commit.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.QUANTIFY_SYNC_TOKEN }}
+        shell: bash
+        run: |
+          EXISTING_PR=$(gh pr list \
+            --repo "${{ env.DESTINATION_REPOSITORY }}" \
+            --head "${{ steps.metadata.outputs.sync_branch }}" \
+            --base "${{ env.DESTINATION_BASE_BRANCH }}" \
+            --json url --jq '.[0].url')
+
+          if [ -n "$EXISTING_PR" ]; then
+            echo "Pull request already exists: $EXISTING_PR"
+          else
+            gh pr create \
+              --repo "${{ env.DESTINATION_REPOSITORY }}" \
+              --head "${{ steps.metadata.outputs.sync_branch }}" \
+              --base "${{ env.DESTINATION_BASE_BRANCH }}" \
+              --title "Sync: WebUIV4 from source to staging" \
+              --body "This PR syncs \`WebUIV4/\` from \`${{ github.repository }}\` into \`${{ env.DESTINATION_PATH }}\` in \`${{ env.DESTINATION_REPOSITORY }}\`.
+
+          Sync branch: \`${{ steps.metadata.outputs.sync_branch }}\`
+          Source SHA: \`${{ steps.metadata.outputs.source_sha }}\`
+          Source run: \`${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\`
+          Destination base branch: \`${{ env.DESTINATION_BASE_BRANCH }}\`
+
+          Use this PR to review the sync, resolve conflicts and remove files that should not move forward from the sync."
+            echo "Pull request created"
+          fi
 
       - name: Report workflow result
         shell: bash
         run: |
-          if [ -n "${{ steps.create_pr.outputs.pull-request-url }}" ]; then
-            echo "Pull request created or updated: ${{ steps.create_pr.outputs.pull-request-url }}"
+          if [ "${{ steps.commit.outputs.has_changes }}" = "true" ]; then
+            echo "Changes committed and pushed to ${{ steps.metadata.outputs.sync_branch }}"
           else
             echo "No destination changes were detected. No pull request was created."
           fi
