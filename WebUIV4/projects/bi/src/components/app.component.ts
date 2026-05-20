@@ -1,3 +1,3 @@
 export class AppComponent {
-    title: string = 'benefit-insights';
+    title: string = 'benefit-insights-2';
 }
