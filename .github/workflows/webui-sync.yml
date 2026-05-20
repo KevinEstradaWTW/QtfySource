@@ -22,7 +22,7 @@ permissions:
 
 concurrency:
   group: webui-sync
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   sync-webui:
