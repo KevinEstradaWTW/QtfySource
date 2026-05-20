@@ -44,11 +44,23 @@ jobs:
           fetch-depth: 2
           fetch-tags: false
 
+      - name: Resolve destination ref
+        id: dest_ref
+        shell: bash
+        run: |
+          if git ls-remote --exit-code --heads \
+              "https://x-access-token:${{ secrets.QUANTIFY_SYNC_TOKEN }}@github.com/${{ env.DESTINATION_REPOSITORY }}.git" \
+              "${ROLLING_SYNC_BRANCH}" > /dev/null 2>&1; then
+            echo "ref=${ROLLING_SYNC_BRANCH}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=${DESTINATION_BASE_BRANCH}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout destination repository
         uses: actions/checkout@v4
         with:
           repository: ${{ env.DESTINATION_REPOSITORY }}
-          ref: ${{ env.DESTINATION_BASE_BRANCH }}
+          ref: ${{ steps.dest_ref.outputs.ref }}
           token: ${{ secrets.QUANTIFY_SYNC_TOKEN }}
           path: quantify
           fetch-depth: 1
