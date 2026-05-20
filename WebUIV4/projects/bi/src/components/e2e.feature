@@ -3,4 +3,5 @@ export class FeatureSpecs {
     /// This should not be included in syncing
     /// </summary>
     featureName: string = '';
+    featureDescription: string = '';
 }
