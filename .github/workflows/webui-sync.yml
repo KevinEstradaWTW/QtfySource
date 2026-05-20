@@ -13,9 +13,9 @@ on:
         required: false
         default: ''
       destination_base_branch:
-        description: Staging branch in WTW-HWT/Quantify used for sync review and cleanup
+        description: Base branch in WTW-HWT/Quantify to target for the sync PR
         required: false
-        default: 'sync-webui-staging-pipeline'
+        default: 'main'
 
 permissions:
   contents: read
@@ -34,7 +34,7 @@ jobs:
       SOURCE_PATH: WebUIV4
       TEAM_PREFIX: falcons
       ROLLING_SYNC_BRANCH: falcons/sync/webui-current
-      DESTINATION_BASE_BRANCH: ${{ github.event.inputs.destination_base_branch || 'sync-webui-staging-pipeline' }}
+      DESTINATION_BASE_BRANCH: ${{ github.event.inputs.destination_base_branch || 'main' }}
 
     steps:
       - name: Checkout source repository
