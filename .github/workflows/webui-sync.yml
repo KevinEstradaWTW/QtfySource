@@ -50,11 +50,11 @@ jobs:
 
       - name: Resolve destination ref
         id: dest_ref
+        env:
+          GH_TOKEN: ${{ secrets.QUANTIFY_SYNC_TOKEN }}
         shell: bash
         run: |
-          if git ls-remote --heads \
-              "https://x-access-token:${{ secrets.QUANTIFY_SYNC_TOKEN }}@github.com/${{ env.DESTINATION_REPOSITORY }}.git" \
-              | grep -q "refs/heads/${ROLLING_SYNC_BRANCH}$"; then
+          if gh api "repos/${{ env.DESTINATION_REPOSITORY }}/branches/${ROLLING_SYNC_BRANCH}" --silent 2>/dev/null; then
             echo "ref=${ROLLING_SYNC_BRANCH}" >> "$GITHUB_OUTPUT"
           else
             echo "ref=${DESTINATION_BASE_BRANCH}" >> "$GITHUB_OUTPUT"
