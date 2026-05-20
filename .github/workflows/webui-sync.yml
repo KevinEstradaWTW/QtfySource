@@ -52,9 +52,9 @@ jobs:
         id: dest_ref
         shell: bash
         run: |
-          if git ls-remote --exit-code --heads \
+          if git ls-remote --heads \
               "https://x-access-token:${{ secrets.QUANTIFY_SYNC_TOKEN }}@github.com/${{ env.DESTINATION_REPOSITORY }}.git" \
-              "${ROLLING_SYNC_BRANCH}" > /dev/null 2>&1; then
+              | grep -q "refs/heads/${ROLLING_SYNC_BRANCH}$"; then
             echo "ref=${ROLLING_SYNC_BRANCH}" >> "$GITHUB_OUTPUT"
           else
             echo "ref=${DESTINATION_BASE_BRANCH}" >> "$GITHUB_OUTPUT"
