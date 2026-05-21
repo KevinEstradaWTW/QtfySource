@@ -26,6 +26,7 @@ concurrency:
 
 jobs:
   sync-webui:
+    if: vars.SYNC_PAUSED != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
