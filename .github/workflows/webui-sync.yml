@@ -34,7 +34,7 @@ jobs:
       DESTINATION_PATH: Retirement/GbsApps/WebUIV4
       SOURCE_PATH: WebUIV4
       TEAM_PREFIX: falcons
-      ROLLING_SYNC_BRANCH: falcons/sync/webui-current
+      ROLLING_SYNC_BRANCH: sync/webui-current
       DESTINATION_BASE_BRANCH: ${{ github.event.inputs.destination_base_branch || 'main' }}
 
     steps:
