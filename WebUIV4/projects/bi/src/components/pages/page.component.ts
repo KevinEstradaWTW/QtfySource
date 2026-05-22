@@ -1,4 +1,4 @@
 export class PageComponent {
-    pageName: string = '';
+    pageName: string = 'Home';
     pageSize: number = 0;
 }
