@@ -1,4 +1,4 @@
-name: Sync WebUIV4 to Quantify staging
+name: Sync WebUIV4 to Quantify
 
 on:
   push:
